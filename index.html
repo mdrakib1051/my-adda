@@ -39,11 +39,27 @@ select{font:inherit;border:2.5px solid #1c1b20;border-radius:99px;padding:8px 12
 .name{align-self:flex-start;font-size:.75rem;opacity:.7;margin:0 0 -8px 12px}
 #send{width:48px;height:48px;flex:none;padding:0;margin:0;font-size:1.3rem}
 [hidden]{display:none!important}
+.chat{background:#eef0f5}
+.chat main{max-width:760px;gap:8px}
+.chat header,.chat #log,.chat #tray,.chat form{background:#fff;border:1px solid #dfe2ea;box-shadow:0 2px 10px #1c1b2010}
+.chat header{border-radius:16px}.chat header strong{color:#4f46e5;font-size:1.25rem}
+.chat button{box-shadow:none;border:1px solid #d5d8e2;background:#fff;font-weight:700}
+.chat #next,.chat #send,.chat #choose{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.chat #report{color:#b42318}
+.chat #log{border-radius:16px}
+.chat .msg{background:#f0f1f5;border:0;border-radius:18px 18px 18px 5px;padding:8px 14px}
+.chat .me{background:#4f46e5;color:#fff;border-radius:18px 18px 5px 18px}
+.chat .big{background:none}
+.chat .sys{background:none;border:0;color:#6b7080;font-size:.85rem;font-weight:500}
+.chat #tray{border-radius:14px}.chat #tray button{border:0;font-size:1.6rem}
+#player{text-align:center}
 </style>
 <main>
 <header><strong>আড্ডাঘর<small>AddaGhor</small></strong><small id="online"></small><button type="button" id="music" class="ghost" aria-pressed="false">🎵 গান</button></header><div id="player" hidden>
-  <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="yt" placeholder="Paste YouTube link (গান)" style="flex:1"><button type="button" id="play">▶ Play</button><button type="button" id="find" class="ghost">🔍 Search</button><button type="button" id="off" class="ghost">⏹ Stop</button></div>
-  <div id="video"></div>
+  <input type="file" id="file" accept="audio/*" hidden>
+  <button type="button" id="choose">🎧 Choose song</button><button type="button" id="play" class="ghost" disabled>▶ Play</button>
+  <small id="songname">Phone বা laptop থেকে গান বেছে নিন</small>
+  <audio id="song" loop></audio>
 </div>
 <section id="gate">
   <div class="hero">
@@ -90,7 +106,7 @@ function start(m){
   if(!URL_||!KEY){alert('Add your Supabase URL and key first');return}
   if(m==='one'&&!$('g').value){alert('Select Man or Woman first (আগে বেছে নিন)');return}
   db=db||supabase.createClient(URL_,KEY);
-  mode=m;$('gate').hidden=true;$('bar').hidden=$('log').hidden=$('form').hidden=$('tray').hidden=false;
+  mode=m;document.body.classList.add('chat');$('gate').hidden=true;$('bar').hidden=$('log').hidden=$('form').hidden=$('tray').hidden=false;
   $('next').hidden=m!=='one';find();
 }
 function find(){
@@ -146,7 +162,7 @@ function join(id){
 $('one').onclick=()=>start('one');
 $('all').onclick=()=>start('all');
 $('next').onclick=find;
-$('back').onclick=()=>{stop();$('gate').hidden=false;$('bar').hidden=$('log').hidden=$('form').hidden=$('tray').hidden=true;$('online').textContent=''};
+$('back').onclick=()=>{stop();document.body.classList.remove('chat');$('gate').hidden=false;$('bar').hidden=$('log').hidden=$('form').hidden=$('tray').hidden=true;$('online').textContent=''};
 $('report').onclick=async()=>{
   const bad=partner;if(!bad||!confirm('Report and block the last sender?'))return;
   blocked.add(bad);
@@ -164,16 +180,11 @@ function send(text,cls){
 // keyboard open thakle screen ta visible jaygar shoman rakhe
 if(window.visualViewport){const fit=()=>{document.querySelector('main').style.height=visualViewport.height+'px';scrollTo(0,0);$('log').scrollTop=$('log').scrollHeight};visualViewport.addEventListener('resize',fit)}
 $('music').onclick=()=>{$('player').hidden=!$('player').hidden;$('music').setAttribute('aria-pressed',!$('player').hidden)};
-$('play').onclick=()=>{
-  const m=$('yt').value.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/);
-  if(!m){alert('Paste a YouTube link (সঠিক link দিন)');return}
-  const f=document.createElement('iframe');
-  f.src='https://www.youtube-nocookie.com/embed/'+m[1]+'?autoplay=1&playsinline=1';
-  f.allow='autoplay; encrypted-media';f.title='Song';f.width='100%';f.height='200';f.style.cssText='border:0;border-radius:16px;margin-top:6px';
-  $('video').replaceChildren(f);
-};
-$('off').onclick=()=>$('video').replaceChildren();
-$('find').onclick=()=>window.open('https://www.youtube.com/results?search_query='+encodeURIComponent($('yt').value||'bangla song'),'_blank','noopener');
+const song=$('song');
+$('choose').onclick=()=>$('file').click();
+$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;URL.revokeObjectURL(song.src);song.src=URL.createObjectURL(f);$('songname').textContent=f.name;$('play').disabled=false;song.play().catch(()=>{})};
+$('play').onclick=()=>song.paused?song.play().catch(()=>alert('This file can’t be played')):song.pause();
+song.onplay=song.onpause=()=>$('play').textContent=song.paused?'▶ Play':'⏸ Pause';
 $('send').onpointerdown=e=>e.preventDefault();
 $('form').onsubmit=e=>{e.preventDefault();if(send($('text').value.trim(),'me'))$('text').value=''};
 STICKERS.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;b.onclick=()=>send(k,'me big');$('tray').append(b)});
