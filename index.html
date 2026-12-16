@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="bn">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>আড্ডাঘর · AddaGhor</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#d3f0de radial-gradient(#aedcc2 3px,transparent 4px) 0 0/28px 28px;color:#1c1b20;font:500 16px/1.35 "Baloo Da 2",system-ui,sans-serif}
+main{max-width:1040px;height:100%;height:100dvh;margin:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+header,#gate .card,form,#log,#tray{background:#fffdf6;border:3px solid #1c1b20;border-radius:24px}
+header,form{box-shadow:0 5px 0 #1c1b20}
+header{display:flex;justify-content:space-between;align-items:center;padding:6px 18px;border-radius:99px}
+header strong{font-size:1.5rem;font-weight:800;color:#8b4fc4}
+#gate{flex:1;min-height:0;overflow:auto;display:grid;gap:24px;align-content:start;padding:4px 10px 12px}
+.hero{text-align:center}
+h1{margin:6px 0;font-size:clamp(2.3rem,7vw,4.2rem);line-height:1.15;font-weight:800;color:#8b4fc4;text-shadow:3px 3px 0 #1c1b20}
+.st{display:inline-block;font-size:3.4rem;margin:6px 8px;rotate:-10deg;filter:drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 2px #fff) drop-shadow(0 -2px #fff) drop-shadow(0 4px 3px #0004)}
+.st:nth-child(even){rotate:10deg}
+.tag{display:inline-block;background:#c73040;color:#fff;border:3px solid #1c1b20;border-radius:12px;padding:4px 14px;rotate:-2deg;font-weight:800}
+#gate .card{padding:22px;text-align:center;box-shadow:8px 8px 0 #f6b400}
+#gate .card input:not([type=checkbox]){width:100%}
+@media(min-width:800px){#gate{grid-template-columns:1.2fr 1fr;align-content:center;align-items:center}h1{font-size:4.2rem}}
+button{font:800 1rem/1.15 "Baloo Da 2",system-ui,sans-serif;background:#f6b400;color:#1c1b20;border:2.5px solid #1c1b20;border-radius:99px;box-shadow:0 3px 0 #1c1b20;padding:8px 18px;margin:4px;cursor:pointer}
+button:disabled{opacity:.5}
+.ghost{background:#fffdf6}
+input{font:inherit;border:2.5px solid #1c1b20;border-radius:99px;padding:9px 14px;min-width:0}
+#log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px}
+.msg{align-self:flex-start;max-width:78%;background:#d3f0de;border:2.5px solid #1c1b20;border-radius:18px 18px 18px 4px;padding:6px 14px;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:#a9ccec;border-radius:18px 18px 4px 18px}
+.big{background:none;border:0;font-size:4.5rem;line-height:1.2;padding:0}
+.sys{align-self:center;text-align:center;background:#fff3cc;border-radius:99px}
+#tray{display:flex;gap:4px;overflow-x:auto;padding:4px 8px;flex:none}
+#tray button{background:none;border:0;box-shadow:none;font-size:2rem;padding:2px 6px;margin:0}
+form{display:flex;gap:6px;padding:6px;border-radius:99px}
+form input{flex:1;border:0;background:none}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><strong>আড্ডাঘর<small>AddaGhor</small></strong><small id="online"></small></header>
+<section id="gate">
+  <div class="hero">
+    <div aria-hidden="true"><span class="st">😺</span><span class="st">💬</span><span class="st">🐻</span><span class="st">✨</span></div>
+    <h1>Meet a stranger,<br>শুরু হোক আড্ডা</h1>
+    <span class="tag">No login. No ঝামেলা.</span>
+    <p>Random people, real কথা. Works on phone and laptop.</p>
+  </div>
+  <div class="card">
+    <input id="nick" maxlength="16" placeholder="Your nickname (ডাকনাম)">
+    <p><label><input type="checkbox" id="adult"> I’m 18+ and I’ll be ভদ্র</label></p>
+    <button id="one">Find a stranger 🎲</button>
+    <button id="all" class="ghost">Public আড্ডা 👥</button>
+    <p><small>Never share your number, address or password.</small></p>
+  </div>
+</section>
+<div id="bar" hidden style="text-align:center">
+  <button id="back" class="ghost">← Leave</button>
+  <button id="next">Next মানুষ ⏭</button>
+  <button id="report" class="ghost">Report 🚩</button>
+</div>
+<div id="log" hidden></div>
+<div id="tray" hidden></div>
+<form id="form" hidden><input id="text" maxlength="500" autocomplete="off" placeholder="Type কিছু একটা…"><button>Send ➤</button></form>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Supabase Project URL আর anon public key এখানে বসান
+const URL_='https://vbmwmuwzoyjnaohtaqpf.com', KEY='sb_publishable_ul48Yzh33eIbvcumD8VmhA_R9yl-OGX';
+const $=id=>document.getElementById(id);
+const STICKERS=['😺','🐻','😂','😍','🥺','😎','🔥','❤️','👋','🎉','☕','🍛'];
+const me=crypto.randomUUID(), blocked=new Set();
+let db,lobby,room,mode,partner,pending,nick,last=0,timer;
+function line(text,cls){const d=document.createElement('div');d.className='msg '+(cls||'');d.textContent=text;$('log').append(d);while($('log').childElementCount>100)$('log').firstChild.remove();d.scrollIntoView()}
+const sys=t=>line(t,'sys');
+const emit=(ch,event,payload)=>ch.send({type:'broadcast',event,payload});
+function drop(ch){if(ch)db.removeChannel(ch)}
+function stop(){clearTimeout(timer);drop(lobby);drop(room);lobby=room=partner=pending=null;$('text').disabled=true;$('report').disabled=true}
+function start(m){
+  nick=$('nick').value.trim()||'Stranger';
+  if(!$('adult').checked){alert('Please confirm you’re 18+ (টিক দিন)');return}
+  if(!URL_||!KEY){alert('Add your Supabase URL and key first');return}
+  db=db||supabase.createClient(URL_,KEY);
+  mode=m;$('gate').hidden=true;$('bar').hidden=$('log').hidden=$('form').hidden=$('tray').hidden=false;
+  $('next').hidden=m!=='one';find();
+}
+function find(){
+  stop();$('log').replaceChildren();$('online').textContent='';
+  if(mode==='all'){join('public');return}
+  sys('Looking for someone… একটু wait 👀');
+  lobby=db.channel('lobby',{config:{presence:{key:me}}});
+  const ch=lobby;
+  ch.on('presence',{event:'sync'},match)
+  .on('broadcast',{event:'invite'},({payload:p})=>{
+    if(p.to!==me||pending||room||blocked.has(p.from))return;
+    emit(ch,'accept',{to:p.from,from:me,room:p.room}).then(()=>paired(p.room));
+  })
+  .on('broadcast',{event:'accept'},({payload:p})=>{if(p.to===me&&p.room===pending)paired(p.room)})
+  .subscribe(s=>{if(s==='SUBSCRIBED')ch.track({at:Date.now()})});
+}
+function match(){
+  if(!lobby||pending||room)return;
+  const ids=Object.keys(lobby.presenceState()).sort();
+  $('online').textContent='Waiting: '+ids.length;
+  const i=ids.indexOf(me), other=ids[i+1];
+  if(i<0||i%2||!other||blocked.has(other))return;
+  pending=me+'_'+other;
+  emit(lobby,'invite',{to:other,from:me,room:pending});
+  timer=setTimeout(()=>{pending=null;match()},4000);
+}
+function paired(id){clearTimeout(timer);const old=lobby;lobby=null;pending=null;setTimeout(()=>drop(old),500);join(id)}
+function join(id){
+  const ch=room=db.channel('room-'+id,{config:{presence:{key:me}}});
+  let met=false;
+  ch.on('broadcast',{event:'msg'},({payload:p})=>{
+    if(!blocked.has(p.from)){partner=p.from;$('report').disabled=false;const big=STICKERS.includes(p.text);line((mode==='all'?p.nick+': ':'')+String(p.text).slice(0,500),big&&mode!=='all'?'big':'')}
+  })
+  .on('presence',{event:'sync'},()=>{
+    const s=ch.presenceState(), ids=Object.keys(s);
+    if(mode==='all'){$('online').textContent='Online: '+ids.length;return}
+    const other=ids.find(k=>k!==me);
+    if(other&&!met){met=true;clearTimeout(timer);partner=other;$('text').disabled=false;$('report').disabled=false;sys(String(s[other][0].nick).slice(0,16)+' joined. Say হ্যালো 👋')}
+    else if(!other&&met){$('text').disabled=true;sys('Stranger চলে গেছে. Tap Next')}
+  })
+  .subscribe(s=>{if(s==='SUBSCRIBED'){ch.track({nick});if(mode==='all'){$('text').disabled=false;sys('Welcome to the public আড্ডা 🎉')}}});
+  if(mode==='one')timer=setTimeout(find,8000);
+}
+$('one').onclick=()=>start('one');
+$('all').onclick=()=>start('all');
+$('next').onclick=find;
+$('back').onclick=()=>{stop();$('gate').hidden=false;$('bar').hidden=$('log').hidden=$('form').hidden=$('tray').hidden=true;$('online').textContent=''};
+$('report').onclick=async()=>{
+  const bad=partner;if(!bad||!confirm('Report and block the last sender?'))return;
+  blocked.add(bad);
+  const recent=[...$('log').children].slice(-15).map(d=>d.textContent).join('\n');
+  const {error}=await db.from('reports').insert({reporter:me,reported:bad,messages:recent});
+  if(mode==='one')find();
+  sys(error?'Blocked, but report failed':'Reported and blocked ✅');
+};
+function send(text,cls){
+  if(!text||!room||$('text').disabled||Date.now()-last<1000)return false;
+  last=Date.now();emit(room,'msg',{from:me,nick,text});line(text,cls);return true;
+}
+$('form').onsubmit=e=>{e.preventDefault();if(send($('text').value.trim(),'me'))$('text').value=''};
+STICKERS.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;b.onclick=()=>send(k,'me big');$('tray').append(b)});
+</script>
+</html>
