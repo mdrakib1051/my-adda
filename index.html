@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="bn">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>আড্ডাঘর · AddaGhor</title>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -35,10 +35,16 @@ input{font:inherit;border:2.5px solid #1c1b20;border-radius:99px;padding:9px 14p
 #tray button{background:none;border:0;box-shadow:none;font-size:2rem;padding:2px 6px;margin:0}
 form{display:flex;gap:6px;padding:6px;border-radius:99px}
 form input{flex:1;border:0;background:none}
+select{font:inherit;border:2.5px solid #1c1b20;border-radius:99px;padding:8px 12px;background:#fff;width:100%;margin-top:8px}
+.name{align-self:flex-start;font-size:.75rem;opacity:.7;margin:0 0 -8px 12px}
+#send{width:48px;height:48px;flex:none;padding:0;margin:0;font-size:1.3rem}
 [hidden]{display:none!important}
 </style>
 <main>
-<header><strong>আড্ডাঘর<small>AddaGhor</small></strong><small id="online"></small></header>
+<header><strong>আড্ডাঘর<small>AddaGhor</small></strong><small id="online"></small><button type="button" id="music" class="ghost" aria-pressed="false">🎵 গান</button></header><div id="player" hidden>
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="yt" placeholder="Paste YouTube link (গান)" style="flex:1"><button type="button" id="play">▶ Play</button><button type="button" id="find" class="ghost">🔍 Search</button><button type="button" id="off" class="ghost">⏹ Stop</button></div>
+  <div id="video"></div>
+</div>
 <section id="gate">
   <div class="hero">
     <div aria-hidden="true"><span class="st">😺</span><span class="st">💬</span><span class="st">🐻</span><span class="st">✨</span></div>
@@ -48,6 +54,8 @@ form input{flex:1;border:0;background:none}
   </div>
   <div class="card">
     <input id="nick" maxlength="16" placeholder="Your nickname (ডাকনাম)">
+    <select id="g" aria-label="I am"><option value="">I am… (আমি)</option><option value="m">Man 👨</option><option value="f">Woman 👩</option></select>
+    <select id="want" aria-label="Looking for"><option value="any">Looking for: Anyone</option><option value="f">Looking for: Women 👩</option><option value="m">Looking for: Men 👨</option></select>
     <p><label><input type="checkbox" id="adult"> I’m 18+ and I’ll be ভদ্র</label></p>
     <button id="one">Find a stranger 🎲</button>
     <button id="all" class="ghost">Public আড্ডা 👥</button>
@@ -61,7 +69,7 @@ form input{flex:1;border:0;background:none}
 </div>
 <div id="log" hidden></div>
 <div id="tray" hidden></div>
-<form id="form" hidden><input id="text" maxlength="500" autocomplete="off" placeholder="Type কিছু একটা…"><button>Send ➤</button></form>
+<form id="form" hidden><button id="send" aria-label="Send">➤</button><input enterkeyhint="send" id="text" maxlength="500" autocomplete="off" placeholder="Type কিছু একটা…"></form>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script>
@@ -71,7 +79,7 @@ const $=id=>document.getElementById(id);
 const STICKERS=['😺','🐻','😂','😍','🥺','😎','🔥','❤️','👋','🎉','☕','🍛'];
 const me=crypto.randomUUID(), blocked=new Set();
 let ready=false,db,lobby,room,mode,partner,pending,nick,last=0,timer;
-function line(text,cls){const d=document.createElement('div');d.className='msg '+(cls||'');d.textContent=text;$('log').append(d);while($('log').childElementCount>100)$('log').firstChild.remove();d.scrollIntoView()}
+function line(text,cls,name){if(name){const n=document.createElement('div');n.className='name';n.textContent=name;$('log').append(n)}const d=document.createElement('div');d.className='msg '+(cls||'');d.textContent=text;$('log').append(d);while($('log').childElementCount>100)$('log').firstChild.remove();d.scrollIntoView()}
 const sys=t=>line(t,'sys');
 const emit=(ch,event,payload)=>ch.send({type:'broadcast',event,payload});
 function drop(ch){if(ch)db.removeChannel(ch)}
@@ -80,6 +88,7 @@ function start(m){
   nick=$('nick').value.trim()||'Stranger';
   if(!$('adult').checked){alert('Please confirm you’re 18+ (টিক দিন)');return}
   if(!URL_||!KEY){alert('Add your Supabase URL and key first');return}
+  if(m==='one'&&!$('g').value){alert('Select Man or Woman first (আগে বেছে নিন)');return}
   db=db||supabase.createClient(URL_,KEY);
   mode=m;$('gate').hidden=true;$('bar').hidden=$('log').hidden=$('form').hidden=$('tray').hidden=false;
   $('next').hidden=m!=='one';find();
@@ -96,15 +105,23 @@ function find(){
     emit(ch,'accept',{to:p.from,from:me,room:p.room}).then(()=>paired(p.room));
   })
   .on('broadcast',{event:'accept'},({payload:p})=>{if(p.to===me&&p.room===pending)paired(p.room)})
-  .subscribe((s,err)=>{if(s==='SUBSCRIBED')ch.track({at:Date.now()});else fail(s,err)});
+  .subscribe((s,err)=>{if(s==='SUBSCRIBED')ch.track({g:$('g').value,want:$('want').value});else fail(s,err)});
 }
 function fail(s,err){if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')sys('Connection error: '+(err&&err.message||s)+'. Check Supabase URL and key')}
 function match(){
   if(!lobby||pending||room)return;
-  const ids=Object.keys(lobby.presenceState()).sort();
+  const st=lobby.presenceState(), ids=Object.keys(st).sort(), used=new Set();
   $('online').textContent='Waiting: '+ids.length;
-  const i=ids.indexOf(me), other=ids[i+1];
-  if(i<0||i%2||!other||blocked.has(other))return;
+  const likes=(x,y)=>x.want==='any'||x.want===y.g;
+  let other;
+  for(const x of ids){
+    if(used.has(x))continue;
+    const y=ids.find(k=>k>x&&!used.has(k)&&likes(st[x][0],st[k][0])&&likes(st[k][0],st[x][0])&&!(x===me&&blocked.has(k)));
+    if(!y)continue;
+    used.add(x).add(y);
+    if(x===me)other=y;
+  }
+  if(!other)return;
   pending=me+'_'+other;
   emit(lobby,'invite',{to:other,from:me,room:pending});
   timer=setTimeout(()=>{pending=null;match()},4000);
@@ -114,7 +131,7 @@ function join(id){
   const ch=room=db.channel('room-'+id,{config:{presence:{key:me}}});
   let met=false;
   ch.on('broadcast',{event:'msg'},({payload:p})=>{
-    if(!blocked.has(p.from)){partner=p.from;$('report').disabled=false;const big=STICKERS.includes(p.text);line((mode==='all'?p.nick+': ':'')+String(p.text).slice(0,500),big&&mode!=='all'?'big':'')}
+    if(!blocked.has(p.from)){partner=p.from;$('report').disabled=false;const big=STICKERS.includes(p.text);line(String(p.text).slice(0,500),big?'big':'',mode==='all'?String(p.nick).slice(0,16):'')}
   })
   .on('presence',{event:'sync'},()=>{
     const s=ch.presenceState(), ids=Object.keys(s);
@@ -144,6 +161,20 @@ function send(text,cls){
   if(Date.now()-last<1000)return false;
   last=Date.now();emit(room,'msg',{from:me,nick,text});line(text,cls);return true;
 }
+// keyboard open thakle screen ta visible jaygar shoman rakhe
+if(window.visualViewport){const fit=()=>{document.querySelector('main').style.height=visualViewport.height+'px';scrollTo(0,0);$('log').scrollTop=$('log').scrollHeight};visualViewport.addEventListener('resize',fit)}
+$('music').onclick=()=>{$('player').hidden=!$('player').hidden;$('music').setAttribute('aria-pressed',!$('player').hidden)};
+$('play').onclick=()=>{
+  const m=$('yt').value.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/);
+  if(!m){alert('Paste a YouTube link (সঠিক link দিন)');return}
+  const f=document.createElement('iframe');
+  f.src='https://www.youtube-nocookie.com/embed/'+m[1]+'?autoplay=1&playsinline=1';
+  f.allow='autoplay; encrypted-media';f.title='Song';f.width='100%';f.height='200';f.style.cssText='border:0;border-radius:16px;margin-top:6px';
+  $('video').replaceChildren(f);
+};
+$('off').onclick=()=>$('video').replaceChildren();
+$('find').onclick=()=>window.open('https://www.youtube.com/results?search_query='+encodeURIComponent($('yt').value||'bangla song'),'_blank','noopener');
+$('send').onpointerdown=e=>e.preventDefault();
 $('form').onsubmit=e=>{e.preventDefault();if(send($('text').value.trim(),'me'))$('text').value=''};
 STICKERS.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;b.onclick=()=>send(k,'me big');$('tray').append(b)});
 </script>
